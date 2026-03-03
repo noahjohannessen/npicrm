@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NPI CRM</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="hero">
+        <h1>NPI Weekly CRM</h1>
+        <p>Entity Type 2 providers with your notes, status, and actions.</p>
+      </header>
+
+      <section class="tabs">
+        <a class="tab {% if view == 'all' %}active{% endif %}" href="{{ index_url(view='all', status_filter='', page=1) }}">All Providers</a>
+        <a class="tab {% if view == 'contacted' %}active{% endif %}" href="{{ index_url(view='contacted', page=1) }}">Contacted</a>
+      </section>
+
+      <section class="panel panel-actions">
+        <form method="post" action="{{ url_for('sync_now') }}" class="action-row">
+          <button type="submit" name="mode" value="latest">Sync Latest Weekly File</button>
+          <button type="submit" name="mode" value="all">Sync All Missing Weekly Files</button>
+          <label class="inline-check">
+            <input type="checkbox" name="force" value="1" />
+            Force re-import
+          </label>
+        </form>
+      </section>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <section class="flashes">
+            {% for category, message in messages %}
+              <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+          </section>
+        {% endif %}
+      {% endwith %}
+
+      <section class="panel panel-table">
+        <div class="table-head">
+          <h2>Providers ({{ total }})</h2>
+          <div class="table-head-right">
+            <a
+              class="clear-filters"
+              href="{{ url_for('clear_filters', s=state_id, view=view, sort=sort, direction=direction) }}"
+              >Clear all filters</a
+            >
+            <p>Page {{ page }} of {{ total_pages }}</p>
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('apply_filters') }}" id="filter-form">
+          <input type="hidden" name="s" value="{{ state_id }}" />
+          <input type="hidden" name="view" value="{{ view }}" />
+          <input type="hidden" name="sort" value="{{ sort }}" />
+          <input type="hidden" name="direction" value="{{ direction }}" />
+          <input type="hidden" name="page" id="page-input" value="{{ page }}" />
+          <input type="hidden" name="name" value="{{ name_filter }}" />
+          <input type="hidden" name="enumeration_date" value="{{ enumeration_date_filter }}" />
+          <input type="hidden" name="address" value="{{ address_filter }}" />
+          <input type="hidden" name="state" value="{{ state_filter }}" />
+          <input type="hidden" name="phone" value="{{ phone_filter }}" />
+          <input type="hidden" name="type" value="{{ type_filter }}" />
+          <input type="hidden" name="status_filter" value="{{ status_filter }}" />
+          <input type="hidden" name="last_action" value="{{ last_action_filter }}" />
+          <input type="hidden" name="name_in" id="name_in" value="{{ selected_in['name']|join('||') }}" />
+          <input type="hidden" name="enumeration_date_in" id="enumeration_date_in" value="{{ selected_in['enumeration_date']|join('||') }}" />
+          <input type="hidden" name="address_in" id="address_in" value="{{ selected_in['address']|join('||') }}" />
+          <input type="hidden" name="state_in" id="state_in" value="{{ selected_in['state']|join('||') }}" />
+          <input type="hidden" name="phone_in" id="phone_in" value="{{ selected_in['phone']|join('||') }}" />
+          <input type="hidden" name="type_in" id="type_in" value="{{ selected_in['type']|join('||') }}" />
+          <input type="hidden" name="status_in" id="status_in" value="{{ selected_in['status']|join('||') }}" />
+          <input type="hidden" name="last_action_in" id="last_action_in" value="{{ selected_in['last_action']|join('||') }}" />
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  {% set next_name = 'desc' if sort == 'name' and direction == 'asc' else 'asc' %}
+                  {% set next_enumeration_date = 'desc' if sort == 'enumeration_date' and direction == 'asc' else 'asc' %}
+                  {% set next_address = 'desc' if sort == 'address' and direction == 'asc' else 'asc' %}
+                  {% set next_state = 'desc' if sort == 'state' and direction == 'asc' else 'asc' %}
+                  {% set next_phone = 'desc' if sort == 'phone' and direction == 'asc' else 'asc' %}
+                  {% set next_type = 'desc' if sort == 'type' and direction == 'asc' else 'asc' %}
+                  {% set next_status = 'desc' if sort == 'status' and direction == 'asc' else 'asc' %}
+                  {% set next_last_action = 'desc' if sort == 'last_action' and direction == 'asc' else 'asc' %}
+
+                  <th>
+                    <a class="sort-link {% if sort == 'name' %}active{% endif %}" href="{{ index_url(sort='name', direction=next_name, page=1) }}">
+                      Business Name {% if sort == 'name' %}<span class="sort-indicator">{{ '^' if direction == 'asc' else 'v' }}</span>{% endif %}
+                    </a>
+                    <button class="filter-trigger" type="button" data-column="name" data-label="Business or Person Name">Filter</button>
+                  </th>
+                  <th>
+                    Name
+                    <button class="filter-trigger" type="button" data-column="name" data-label="Business or Person Name">Filter</button>
+                  </th>
+                  <th>
+                    <a class="sort-link {% if sort == 'enumeration_date' %}active{% endif %}" href="{{ index_url(sort='enumeration_date', direction=next_enumeration_date, page=1) }}">
+                      Enumeration Date {% if sort == 'enumeration_date' %}<span class="sort-indicator">{{ '^' if direction == 'asc' else 'v' }}</span>{% endif %}
+                    </a>
+                    <button class="filter-trigger" type="button" data-column="enumeration_date" data-label="Enumeration Date">Filter</button>
+                  </th>
+                  <th>
+                    <a class="sort-link {% if sort == 'address' %}active{% endif %}" href="{{ index_url(sort='address', direction=next_address, page=1) }}">
+                      Address {% if sort == 'address' %}<span class="sort-indicator">{{ '^' if direction == 'asc' else 'v' }}</span>{% endif %}
+                    </a>
+                    <button class="filter-trigger" type="button" data-column="address" data-label="Address">Filter</button>
+                  </th>
+                  <th>
+                    <a class="sort-link {% if sort == 'state' %}active{% endif %}" href="{{ index_url(sort='state', direction=next_state, page=1) }}">
+                      State {% if sort == 'state' %}<span class="sort-indicator">{{ '^' if direction == 'asc' else 'v' }}</span>{% endif %}
+                    </a>
+                    <button class="filter-trigger" type="button" data-column="state" data-label="State">Filter</button>
+                  </th>
+                  <th>
+                    <a class="sort-link {% if sort == 'phone' %}active{% endif %}" href="{{ index_url(sort='phone', direction=next_phone, page=1) }}">
+                      Phone Numbers {% if sort == 'phone' %}<span class="sort-indicator">{{ '^' if direction == 'asc' else 'v' }}</span>{% endif %}
+                    </a>
+                    <button class="filter-trigger" type="button" data-column="phone" data-label="Phone">Filter</button>
+                  </th>
+                  <th>
+                    <a class="sort-link {% if sort == 'type' %}active{% endif %}" href="{{ index_url(sort='type', direction=next_type, page=1) }}">
+                      Type (Common) {% if sort == 'type' %}<span class="sort-indicator">{{ '^' if direction == 'asc' else 'v' }}</span>{% endif %}
+                    </a>
+                    <button class="filter-trigger" type="button" data-column="type" data-label="Type">Filter</button>
+                  </th>
+                  <th>
+                    <a class="sort-link {% if sort == 'status' %}active{% endif %}" href="{{ index_url(sort='status', direction=next_status, page=1) }}">
+                      Status {% if sort == 'status' %}<span class="sort-indicator">{{ '^' if direction == 'asc' else 'v' }}</span>{% endif %}
+                    </a>
+                    <button class="filter-trigger" type="button" data-column="status" data-label="Status">Filter</button>
+                  </th>
+                  <th>
+                    <a class="sort-link {% if sort == 'last_action' %}active{% endif %}" href="{{ index_url(sort='last_action', direction=next_last_action, page=1) }}">
+                      Last Action {% if sort == 'last_action' %}<span class="sort-indicator">{{ '^' if direction == 'asc' else 'v' }}</span>{% endif %}
+                    </a>
+                    <button class="filter-trigger" type="button" data-column="last_action" data-label="Last Action">Filter</button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for p in providers %}
+                  {% set address_1 = p.practice_address1 or p.mailing_address1 %}
+                  {% set address_2 = p.practice_address2 or p.mailing_address2 %}
+                  {% set city = p.practice_city or p.mailing_city %}
+                  {% set state_value = p.practice_state or p.mailing_state %}
+                  {% set zip_code = p.practice_postal_code or p.mailing_postal_code %}
+                {% set phone_values = [] %}
+                {% if p.practice_phone %}{% set _ = phone_values.append(p.practice_phone) %}{% endif %}
+                {% if p.mailing_phone and p.mailing_phone not in phone_values %}{% set _ = phone_values.append(p.mailing_phone) %}{% endif %}
+                {% if p.authorized_official_phone and p.authorized_official_phone not in phone_values %}{% set _ = phone_values.append(p.authorized_official_phone) %}{% endif %}
+                {% set address_query = join_non_empty([address_1, address_2, city, state_value, zip_code]) %}
+                {% set person_name = (p.authorized_official_first_name ~ ' ' ~ p.authorized_official_last_name).strip() %}
+                <tr>
+                  <td>
+                    <a href="{{ url_for('provider_detail', npi=p.npi, next=request.full_path if request.query_string else request.path) }}">{{ p.organization_name }}</a>
+                      <small>NPI {{ p.npi }}</small>
+                      {% if p.organization_name %}
+                        <small><a href="{{ google_search_url(p.organization_name) }}" target="_blank" rel="noopener noreferrer">Google business name</a></small>
+                      {% endif %}
+                  </td>
+                  <td>
+                    {{ person_name or '-' }}
+                    {% if person_name %}
+                      <small><a href="{{ google_search_url(person_name) }}" target="_blank" rel="noopener noreferrer">Google name</a></small>
+                    {% endif %}
+                  </td>
+                  <td>{{ p.enumeration_date or '-' }}</td>
+                    <td>
+                      {{ address_1 }}{% if address_2 %}, {{ address_2 }}{% endif %}<br />
+                      {{ city }}{% if city and state_value %}, {% endif %}{{ state_value }} {{ zip_code }}
+                      {% if address_query %}
+                        <small><a href="{{ google_search_url(address_query) }}" target="_blank" rel="noopener noreferrer">Google address</a></small>
+                      {% endif %}
+                    </td>
+                    <td>{{ state_value or '-' }}</td>
+                    <td>
+                      {% if phone_values %}
+                        {% for phone in phone_values %}
+                          <div>{{ phone }}</div>
+                          <small><a href="{{ google_search_url(phone) }}" target="_blank" rel="noopener noreferrer">Google phone</a></small>
+                        {% endfor %}
+                      {% else %}
+                        -
+                      {% endif %}
+                    </td>
+                    <td class="type-cell" data-type-description="{{ (p.taxonomy_description or '')|e }}">
+                      <span class="type-text">{{ p.taxonomy_display or '-' }}</span>
+                      <button type="button" class="type-help" aria-label="What does this type mean?">?</button>
+                    </td>
+                    <td>
+                      <div class="status-inline-form">
+                        <select
+                          name="status"
+                          class="status-inline-select"
+                          data-current-status="{{ p.status or 'new' }}"
+                          data-status-url="{{ url_for('update_provider_status', npi=p.npi) }}"
+                        >
+                          {% for item in statuses %}
+                            <option value="{{ item }}" {% if item == (p.status or 'new') %}selected{% endif %}>{{ item }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                    </td>
+                    <td>{{ p.last_action_date or '-' }}</td>
+                  </tr>
+                {% else %}
+                  <tr>
+                    <td colspan="9">No providers matched this filter.</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <noscript><button type="submit">Apply Filters</button></noscript>
+        </form>
+      </section>
+
+      <section class="panel page-nav">
+        <a
+          class="{% if page <= 1 %}disabled{% endif %}"
+          href="{{ index_url(page=page-1) }}"
+          >Previous</a
+        >
+        <a
+          class="{% if page >= total_pages %}disabled{% endif %}"
+          href="{{ index_url(page=page+1) }}"
+          >Next</a
+        >
+      </section>
+
+      <section class="panel panel-imports">
+        <h2>Imported Weekly Files</h2>
+        <ul>
+          {% for item in imports %}
+            <li>
+              <strong>{{ item.file_key }}</strong>
+              <span>{{ item.end_date }}</span>
+              <span>{{ item.status }}</span>
+              <span>{{ "{:,}".format(item.entity2_count) }} entity type 2</span>
+            </li>
+          {% else %}
+            <li>No imports yet.</li>
+          {% endfor %}
+        </ul>
+      </section>
+    </main>
+    <div id="column-filter-popover" class="filter-popover hidden">
+      <div class="filter-popover-title" id="filter-title">Filter</div>
+      <label>Contains</label>
+      <input type="text" id="filter-contains" />
+      <input type="text" id="filter-search" placeholder="Search values" />
+      <div class="filter-checklist" id="filter-checklist"></div>
+      <label class="auto-apply">
+        <input type="checkbox" id="filter-auto-apply" />
+        Auto Apply
+      </label>
+      <div class="filter-actions">
+        <button type="button" id="filter-apply">Apply Filter</button>
+        <button type="button" id="filter-clear">Clear Filter</button>
+      </div>
+    </div>
+    <div id="type-help-popover" class="type-help-popover hidden"></div>
+    <script>
+      (() => {
+        const form = document.getElementById("filter-form");
+        if (!form) return;
+        const popover = document.getElementById("column-filter-popover");
+        const title = document.getElementById("filter-title");
+        const containsInput = document.getElementById("filter-contains");
+        const searchInput = document.getElementById("filter-search");
+        const checklist = document.getElementById("filter-checklist");
+        const autoApply = document.getElementById("filter-auto-apply");
+        const applyButton = document.getElementById("filter-apply");
+        const clearButton = document.getElementById("filter-clear");
+        const pageInput = document.getElementById("page-input");
+        const triggers = document.querySelectorAll(".filter-trigger");
+        const optionsByColumn = {{ filter_options|tojson }};
+        let activeColumn = "";
+        let timer;
+        const ensureStatusLock = () => {
+          const viewInput = form.querySelector('input[name="view"]');
+          const statusFilter = form.querySelector('input[name="status_filter"], select[name="status_filter"]');
+          if (viewInput && viewInput.value === "contacted" && statusFilter) {
+            statusFilter.value = "contacted";
+          }
+        };
+
+        const submitFilters = () => {
+          if (pageInput) pageInput.value = "1";
+          ensureStatusLock();
+          form.submit();
+        };
+
+        const updateChecklist = () => {
+          checklist.innerHTML = "";
+          const allValues = optionsByColumn[activeColumn] || [];
+          const query = searchInput.value.toLowerCase();
+          const selected = new Set((document.getElementById(`${activeColumn}_in`)?.value || "").split("||").filter(Boolean));
+          const visible = allValues.filter((v) => String(v).toLowerCase().includes(query));
+          const allChecked = visible.length > 0 && visible.every((v) => selected.has(v));
+
+          const selectAll = document.createElement("label");
+          selectAll.className = "check-row";
+          selectAll.innerHTML = `<input type="checkbox" ${allChecked ? "checked" : ""} data-select-all="1" /> (Select All)`;
+          checklist.appendChild(selectAll);
+
+          visible.forEach((value) => {
+            const escaped = String(value).replace(/"/g, "&quot;");
+            const row = document.createElement("label");
+            row.className = "check-row";
+            row.innerHTML = `<input type="checkbox" value="${escaped}" ${selected.has(String(value)) ? "checked" : ""} /> ${escaped}`;
+            checklist.appendChild(row);
+          });
+        };
+
+        const openPopover = (trigger) => {
+          activeColumn = trigger.dataset.column;
+          title.textContent = `Filter: ${trigger.dataset.label}`;
+          containsInput.value = form.querySelector(`input[name="${activeColumn}"]`)?.value || "";
+          searchInput.value = "";
+          updateChecklist();
+          const rect = trigger.getBoundingClientRect();
+          popover.style.top = `${window.scrollY + rect.bottom + 8}px`;
+          popover.style.left = `${window.scrollX + rect.left}px`;
+          popover.classList.remove("hidden");
+          containsInput.focus();
+        };
+
+        const applyFromPopover = () => {
+          if (!activeColumn) return;
+          const columnInput = form.querySelector(`input[name="${activeColumn}"]`);
+          if (columnInput) columnInput.value = containsInput.value.trim();
+          const selectedValues = [];
+          checklist.querySelectorAll('input[type="checkbox"]:not([data-select-all])').forEach((cb) => {
+            if (cb.checked) selectedValues.push(cb.value);
+          });
+          const hiddenIn = document.getElementById(`${activeColumn}_in`);
+          if (hiddenIn) hiddenIn.value = selectedValues.join("||");
+          submitFilters();
+        };
+
+        triggers.forEach((trigger) => {
+          trigger.addEventListener("click", () => openPopover(trigger));
+        });
+
+        searchInput.addEventListener("input", updateChecklist);
+        checklist.addEventListener("change", (event) => {
+          const target = event.target;
+          if (!(target instanceof HTMLInputElement)) return;
+          if (target.dataset.selectAll === "1") {
+            checklist.querySelectorAll('input[type="checkbox"]:not([data-select-all])').forEach((cb) => {
+              cb.checked = target.checked;
+            });
+          }
+          if (autoApply.checked) {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(applyFromPopover, 200);
+          }
+        });
+
+        containsInput.addEventListener("input", () => {
+          if (!autoApply.checked) return;
+          window.clearTimeout(timer);
+          timer = window.setTimeout(applyFromPopover, 300);
+        });
+
+        applyButton.addEventListener("click", applyFromPopover);
+        clearButton.addEventListener("click", () => {
+          if (!activeColumn) return;
+          const columnInput = form.querySelector(`input[name="${activeColumn}"]`);
+          if (columnInput) columnInput.value = "";
+          const hiddenIn = document.getElementById(`${activeColumn}_in`);
+          if (hiddenIn) hiddenIn.value = "";
+          submitFilters();
+        });
+
+        document.addEventListener("click", (event) => {
+          if (popover.classList.contains("hidden")) return;
+          if (popover.contains(event.target)) return;
+          if (event.target.classList?.contains("filter-trigger")) return;
+          popover.classList.add("hidden");
+        });
+
+        document.querySelectorAll(".status-inline-select[data-status-url]").forEach((select) => {
+          select.addEventListener("change", async () => {
+            const statusUrl = select.dataset.statusUrl || "";
+            if (!statusUrl) return;
+            const previous = select.dataset.currentStatus || "new";
+            const current = select.value || "new";
+            const returnTo = `${window.location.pathname}${window.location.search}`;
+            const payload = new URLSearchParams({ status: current, return_to: returnTo });
+            try {
+              const resp = await fetch(statusUrl, {
+                method: "POST",
+                body: payload.toString(),
+                headers: {
+                  "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                  "X-Requested-With": "XMLHttpRequest",
+                },
+              });
+              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+              select.dataset.currentStatus = current;
+            } catch (_err) {
+              select.value = previous;
+            }
+          });
+        });
+
+        const helpPopover = document.getElementById("type-help-popover");
+        document.querySelectorAll(".type-cell .type-help").forEach((button) => {
+          button.classList.remove("hidden");
+          button.addEventListener("click", (event) => {
+            event.stopPropagation();
+            const cell = button.closest(".type-cell");
+            const rect = button.getBoundingClientRect();
+            const desc = (cell?.dataset.typeDescription || "").trim();
+            const fallback = "Short description not available yet. Re-import mapping to populate definitions.";
+            let text = desc || fallback;
+            if (text.length > 220) {
+              text = `${text.slice(0, 217)}...`;
+            }
+            helpPopover.textContent = text;
+            helpPopover.style.top = `${window.scrollY + rect.bottom + 8}px`;
+            helpPopover.style.left = `${Math.max(8, window.scrollX + rect.left - 140)}px`;
+            helpPopover.classList.remove("hidden");
+          });
+        });
+
+        document.addEventListener("click", (event) => {
+          if (helpPopover.contains(event.target)) return;
+          helpPopover.classList.add("hidden");
+        });
+      })();
+    </script>
+  </body>
+</html>

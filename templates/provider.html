@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NPI CRM | {{ provider.organization_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  </head>
+  <body>
+    <main class="page">
+      <a class="back-link" href="{{ next_url }}">Back to list</a>
+      <header class="hero">
+        <h1>{{ provider.organization_name }}</h1>
+        <p>NPI {{ provider.npi }} | Enumerated {{ provider.enumeration_date or '-' }}</p>
+      </header>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <section class="flashes">
+            {% for category, message in messages %}
+              <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+          </section>
+        {% endif %}
+      {% endwith %}
+
+      <section class="grid-two">
+        <article class="panel">
+          <h2>Provider Details</h2>
+          <dl class="details">
+            <dt>Type</dt>
+            <dd>{{ provider.taxonomy_display or '-' }}</dd>
+
+            <dt>Practice Address</dt>
+            <dd>
+              {{ provider.practice_address1 }}{% if provider.practice_address2 %}, {{ provider.practice_address2 }}{% endif %}<br />
+              {{ provider.practice_city }}{% if provider.practice_city and provider.practice_state %}, {% endif %}{{ provider.practice_state }} {{ provider.practice_postal_code }}
+            </dd>
+
+            <dt>Mailing Address</dt>
+            <dd>
+              {{ provider.mailing_address1 }}{% if provider.mailing_address2 %}, {{ provider.mailing_address2 }}{% endif %}<br />
+              {{ provider.mailing_city }}{% if provider.mailing_city and provider.mailing_state %}, {% endif %}{{ provider.mailing_state }} {{ provider.mailing_postal_code }}
+            </dd>
+
+            <dt>Phones</dt>
+            <dd>
+              Practice: {{ provider.practice_phone or '-' }}<br />
+              Mailing: {{ provider.mailing_phone or '-' }}<br />
+              Authorized Official: {{ provider.authorized_official_phone or '-' }}
+            </dd>
+          </dl>
+        </article>
+
+        <article class="panel">
+          <h2>CRM</h2>
+          <form method="post" action="{{ url_for('update_provider_crm', npi=provider.npi) }}" class="crm-form">
+            <input type="hidden" name="next_url" value="{{ next_url }}" />
+            <label>Status</label>
+            <select name="status">
+              {% for item in statuses %}
+                <option value="{{ item }}" {% if item == (provider.status or 'new') %}selected{% endif %}>{{ item }}</option>
+              {% endfor %}
+            </select>
+
+            <label>Notes</label>
+            <textarea name="notes" rows="12" placeholder="Personal notes and context">{{ provider.notes or '' }}</textarea>
+
+            <button type="submit">Save CRM</button>
+          </form>
+        </article>
+      </section>
+
+      <section class="panel">
+        <h2>Add Action</h2>
+        <form method="post" action="{{ url_for('add_action', npi=provider.npi) }}" class="action-form">
+          <input type="hidden" name="next_url" value="{{ next_url }}" />
+          <input type="date" name="action_date" value="{{ today }}" />
+          <input type="text" name="action_type" placeholder="Called, emailed, left VM, etc." required />
+          <input type="text" name="details" placeholder="Outcome or notes" />
+          <button type="submit">Add</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Action History</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for action in actions %}
+              <tr>
+                <td>{{ action.action_date }}</td>
+                <td>{{ action.action_type }}</td>
+                <td>{{ action.details or '-' }}</td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="3">No actions logged yet.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </body>
+</html>
